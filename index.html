@@ -2192,7 +2192,8 @@
     ],
     "МАНГАЛ ЗАГАТОВКА": [
       "OLIMP 1: Будка", "OLIMP 1: Кухня склад", "OLIMP 1: Мангал склад", "OLIMP 1: Упаковка склад",
-      "OLIMP GARDEN: Мангал склад", "OLIMP GARDEN: Сомса склад",
+      "OLIMP GARDEN: Мангал склад", "OLIMP GARDEN: Сабой бутка склад",
+      "OLIMP GARDEN: Сомса склад",
     ],
     "САЛАТ ЗАГАТОВКА": ["OLIMP 1: Салат склад", "OLIMP GARDEN: Горячий склад", "OLIMP GARDEN: Салат склад"],
     "ХАМИР ЗАГАТОВКА": [
@@ -2245,7 +2246,32 @@
   // Endi parolni /site/login SERVERDA tekshiradi.
   lockSubmitBtn.disabled = false;
   lockError.textContent = "";
-  tgAvtoKirish();
+  if (!ssoAvtoKirish()) tgAvtoKirish();
+
+  // Ofis (ofis.olimpgarden.uz) ichidan ochilganda: #sso=ruxsatnoma bilan parol so'ramasdan kirish.
+  // Worker ruxsatnomani tekshirib login/parolni beradi -- keyin oddiy forma orqali kiriladi.
+  function ssoAvtoKirish() {
+    var m = location.hash.match(/[#&]sso=([^&]+)/);
+    if (!m) return false;
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+    lockError.textContent = "Ofis orqali kirilmoqda...";
+    fetch(SEND_ENDPOINT + "/sso/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ticket: decodeURIComponent(m[1]) })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.ok) { lockError.textContent = ""; return; }
+        document.getElementById("lockLogin").value = d.login;
+        document.getElementById("lockPass").value = d.pass;
+        lockError.textContent = "";
+        if (lockForm.requestSubmit) lockForm.requestSubmit();
+        else lockForm.dispatchEvent(new Event("submit", { cancelable: true }));
+      })
+      .catch(function () { lockError.textContent = ""; });
+    return true;
+  }
 
   function siteLoginTekshir(login, pass, keyin) {
     fetch(SEND_ENDPOINT + "/site/login", {
